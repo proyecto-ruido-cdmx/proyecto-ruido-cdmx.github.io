@@ -136,6 +136,10 @@
     .legend.min .sec{display:none}
     .leaflet-control-scale{display:none}
     .leaflet-control-zoom{display:none}
+    .leaflet-popup-content{max-width:calc(100vw - 56px)!important}
+    .pp .tw{overflow-x:auto}
+    .pp table{font-size:11px}
+    .pp td,.pp th{padding:2px 4px!important}
     .legend{max-height:46vh;overflow:auto}
     .leaflet-control-attribution{font-size:9px;max-width:70vw}
   }
@@ -298,6 +302,10 @@ const sumCalls = c => { const [a, b] = yIdx(); let n = 0; c.forEach((row, t) => 
 const valueOf = (p, n) => measure === 'tot' ? n : measure === 'km2' ? 100 * n / Math.max(p.ha, 0.01)
   : (p.res >= M.min_res ? 1000 * n / p.res : null);
 
+// popups never wider than the screen (the close button must stay visible on phones)
+const PW = w => Math.max(200, Math.min(w, innerWidth - 56));
+// and they open below the map buttons in the top corners, so the close button is never covered
+Object.assign(L.Popup.prototype.options, {autoPanPaddingTopLeft: L.point(12, 66), autoPanPaddingBottomRight: L.point(12, 44)});
 const blocks = L.layerGroup();
 const opIn = document.getElementById('op');
 let opRaf = 0;
@@ -323,8 +331,8 @@ const polys = F.map(([rings, counts, id, res, ha]) => {
     return `<div class="pp"><h3>${all.toLocaleString('es-MX')} llamadas al 911 por ruido</h3>
       <div class="k">${id ? 'Manzana ' + id + ' · ' : ''}${a === b ? yrs[0] : yrs[0] + '–' + yrs[yrs.length - 1]}</div>
       <div class="k">${resTxt} · ${Math.round(ha * 10000).toLocaleString('es-MX')} m² · ${fmtV(100 * all / Math.max(ha, 0.01))} por km²${rateRes}</div>
-      <table><tr><th>Tipo</th>${yrs.map(y => `<th>${y}</th>`).join('')}<th>Total</th></tr>${body}<tr class="tot"><td>Total</td>${tot}<td>${all}</td></tr></table></div>`;
-  }, {maxWidth: 520});
+      <div class="tw"><table><tr><th>Tipo</th>${yrs.map(y => `<th>${y}</th>`).join('')}<th>Total</th></tr>${body}<tr class="tot"><td>Total</td>${tot}<td>${all}</td></tr></table></div></div>`;
+  }, {maxWidth: PW(520)});
   return p;
 });
 
@@ -412,7 +420,7 @@ function makeMarker(rows) {
   const html = one ? `<div class="pt" style="background:${groupColor(rows)}"></div>`
                    : `<div class="grp-dot" style="width:${size}px;height:${size}px;background:${groupColor(rows)}">${rows.length}</div>`;
   const mk = L.marker([lat, lon], {icon: L.divIcon({className: '', html, iconSize: [size, size]})});
-  mk.bindPopup(() => one ? onePopup(rows[0]) : groupPopup(rows), {maxWidth: one ? 340 : 360});
+  mk.bindPopup(() => one ? onePopup(rows[0]) : groupPopup(rows), {maxWidth: PW(one ? 340 : 360)});
   mk.rows = rows;
   return mk;
 }
@@ -539,7 +547,7 @@ function goTo(ll, z, label) {
 function goExp(i) {
   const r = DATA[i]; closeSugg();
   map.flyTo([r[0], r[1]], 18);
-  map.once('moveend', () => L.popup({maxWidth: 340}).setLatLng([r[0], r[1]]).setContent(onePopup(i)).openOn(map));
+  map.once('moveend', () => L.popup({maxWidth: PW(340)}).setLatLng([r[0], r[1]]).setContent(onePopup(i)).openOn(map));
 }
 function goBlock(p) {
   closeSugg();
