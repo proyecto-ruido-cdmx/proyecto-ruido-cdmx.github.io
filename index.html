@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ruido en la Ciudad de México · PAOT y 911</title>
+<meta name="description" content="Quejas ante la PAOT (2002–2026) y llamadas al 911 por ruido (2019–2025) en la Ciudad de México, en un mapa. Datos públicos.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_MX">
+<meta property="og:site_name" content="Proyecto Ruido CDMX">
+<meta property="og:title" content="Ruido en la Ciudad de México">
+<meta property="og:description" content="Quejas ante la PAOT (2002–2026) y llamadas al 911 por ruido (2019–2025), en un mapa. Datos públicos.">
+<meta property="og:url" content="https://proyecto-ruido-cdmx.github.io/">
+<meta property="og:image" content="https://proyecto-ruido-cdmx.github.io/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mapa de la Ciudad de México con quejas por ruido ante la PAOT y llamadas al 911 por manzana">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -104,6 +116,29 @@
   .leaflet-control-layers label{margin:1px 0}
   .leaflet-control-layers-separator{margin:5px -10px 5px -8px!important;border-top-color:var(--line)!important}
   input[type=range]{accent-color:var(--teal);width:90px;vertical-align:middle}
+  .filtbtn,.legbtn{display:none}
+  @media (max-width:700px){
+    header{padding:8px 10px 7px;gap:6px;flex-direction:row;flex-wrap:wrap;align-items:center}
+    .top{flex:1 1 100%;gap:6px 8px;align-items:center}
+    h1{font-size:15px}
+    .priv{font-size:10px}
+    .filtbtn{display:inline-block;margin-left:auto}
+    .search{order:5;flex:1 1 100%;max-width:none}
+    .sugg{min-width:0}
+    .count{order:6;flex:1 1 100%;margin-left:0;font-size:11.5px;white-space:normal}
+    .layer{flex:1 1 140px;min-width:0;padding:4px 8px}
+    .lay{min-width:0;font-size:12.5px}
+    header.open .layer{flex-basis:100%}
+    header:not(.open) .layer .ctl{display:none}
+    .legend{max-width:210px;font-size:11px;padding:6px 9px;line-height:1.45}
+    .legbtn{display:block;font:inherit;font-size:12px;font-weight:600;color:var(--ink);background:none;border:0;padding:0;cursor:pointer}
+    .legend:not(.min) .legbtn{margin-bottom:4px}
+    .legend.min .sec{display:none}
+    .leaflet-control-scale{display:none}
+    .leaflet-control-zoom{display:none}
+    .legend{max-height:46vh;overflow:auto}
+    .leaflet-control-attribution{font-size:9px;max-width:70vw}
+  }
 </style>
 </head>
 <body>
@@ -113,6 +148,7 @@
     <h1>Ruido en la Ciudad de México</h1>
     
     <button class="aboutbtn" onclick="document.getElementById('about').showModal()">Acerca del mapa</button>
+    <button class="aboutbtn filtbtn" id="filt" aria-expanded="false">Filtros ▾</button>
     <div class="search">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8c8780" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
       <input id="q" type="search" placeholder="Buscar colonia, expediente o manzana…" autocomplete="off" aria-label="Buscar">
@@ -204,7 +240,7 @@ const BASES = local
 const LABELS = local ? stadia('stamen_toner_labels', {pane: 'labels', opacity: .8, attribution: ''})
                      : esri('Canvas/World_Light_Gray_Reference', {pane: 'labels', attribution: ''});
 BASES['Mapa claro'].addTo(map); LABELS.addTo(map);
-L.control.layers(BASES, {'Nombres de calles encima': LABELS}, {position: 'topright', collapsed: false}).addTo(map);
+L.control.layers(BASES, {'Nombres de calles encima': LABELS}, {position: 'topright', collapsed: matchMedia('(max-width:700px)').matches}).addTo(map);
 L.control.scale({imperial: false, position: 'bottomright'}).addTo(map);
 
 // "my location" button (asks the browser; nothing is sent anywhere)
@@ -450,6 +486,13 @@ function counts() {
 const legend = L.control({position: 'bottomleft'});
 legend.onAdd = () => { const d = L.DomUtil.create('div', 'legend'); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
 legend.addTo(map);
+if (matchMedia('(max-width:700px)').matches) legend.getContainer().classList.add('min');   // phones: legend starts folded
+const filt = document.getElementById('filt');
+filt.onclick = () => {
+  const open = document.querySelector('header').classList.toggle('open');
+  filt.textContent = open ? 'Cerrar filtros ▴' : 'Filtros ▾'; filt.setAttribute('aria-expanded', open);
+  setTimeout(() => map.invalidateSize(), 60);
+};
 function drawLegend() {
   const secs = [];
   if (onP.checked) secs.push(`<div class="sec"><h4>Quejas ante la PAOT</h4>
@@ -464,8 +507,10 @@ function drawLegend() {
       `<div class="row"><span class="sw" style="background:${HIDDEN};outline:1px dashed #9d9890;outline-offset:-1px"></span>oculta por privacidad (menos de ${M.hide_under} hab.)</div>` +
       `<div class="note" style="margin-top:3px">Clic en una manzana: detalle por tipo y año</div></div>`);
   }
-  legend.getContainer().style.display = secs.length ? '' : 'none';
-  legend.getContainer().innerHTML = secs.join('');
+  const box = legend.getContainer();
+  box.style.display = secs.length ? '' : 'none';
+  box.innerHTML = `<button class="legbtn">${box.classList.contains('min') ? 'Leyenda ▴' : 'Ocultar leyenda ▾'}</button>` + secs.join('');
+  box.querySelector('.legbtn').onclick = () => { box.classList.toggle('min'); drawLegend(); };
 }
 // =============================================================================
 // search: colonias, PAOT case numbers and block keys, all inside the page (nothing is sent anywhere)
